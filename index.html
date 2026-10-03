@@ -371,9 +371,29 @@ section{position:relative}
 /* ---------- CTA ---------- */
 .cta{background:var(--accent-deep);color:var(--alabaster);position:relative;overflow:hidden}
 .cta .wrap{position:relative;padding-block:clamp(4rem,9vw,7rem);display:grid;gap:2rem;justify-items:start}
-.cta__mono{
-  left:50%;top:50%;transform:translate(-50%,-50%);
-  width:clamp(19rem,38vw,34rem);color:#ECEAE9;opacity:.06;
+/* ══ Particles ═════════════════════════════════════════════
+   Adaptado de "Particles" (Bencho, MIT). Os pontos são desenhados num canvas
+   na `color` do próprio elemento; por isso a tinta é definida aqui e o tema
+   a carrega. Mapeamento dos tokens do modelo para este projeto:
+     --fill-on / --ink  →  Alabaster translúcido, definido só no bloco .cta
+                           (o fundo do CTA é verde nos dois temas, então o
+                           "Cm" segue como marca d'água e nada vaza para fora). */
+.cta{--fill-on:rgba(236,234,233,.34)}
+.ptc{position:relative;display:grid;place-items:center}
+.ptc-canvas{
+  display:block;width:100%;height:auto;aspect-ratio:480/300;
+  color:var(--fill-on,var(--ink));
+  cursor:crosshair;
+  /* o modelo usa `none`; aqui `pan-y` deixa o dedo rolar a página por cima do "Cm" no celular */
+  touch-action:pan-y;
+}
+/* celular / telas estreitas: o "Cm" sobe para cima do título, sem ficar embaixo do texto */
+.cta__dots{order:-1;width:min(100%,19rem);justify-self:start;margin-bottom:-.5rem}
+/* telas largas: duas colunas, texto à esquerda e "Cm" à direita */
+@media (min-width:900px){
+  .cta .wrap{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);column-gap:clamp(2rem,4vw,4rem)}
+  .cta .wrap>*{grid-column:1}
+  .cta .wrap>.cta__dots{grid-column:2;grid-row:1 / span 4;align-self:center;justify-self:end;order:0;width:100%;margin:0}
 }
 .cta h2{font-size:clamp(2.2rem,5.5vw,4rem);color:var(--alabaster);max-width:16ch}
 .cta p{color:rgba(236,234,233,.78);max-width:48ch}
@@ -775,7 +795,6 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:2rem;align-items:center;justify-con
 
   <!-- ============ CTA ============ -->
   <section class="cta">
-    <div class="watermark cta__mono" aria-hidden="true"><svg viewBox="0 0 116 71"><use href="#cm-mark"/></svg></div>
     <div class="wrap">
       <p class="script rise" style="font-size:2.1rem;color:rgba(236,234,233,.72)">Vamos conversar?</p>
       <h2 class="rise">A distância entre você e o topo é uma escolha.</h2>
@@ -783,6 +802,9 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:2rem;align-items:center;justify-con
       <div class="hero__cta rise">
         <a class="btn btn--solid" href="https://wa.me/5547920005837" target="_blank" rel="noopener">WhatsApp · +55 47 92000-5837</a>
         <a class="btn" href="https://carusmkt.com.br/" target="_blank" rel="noopener">carusmkt.com.br</a>
+      </div>
+      <div class="cta__dots ptc rise" aria-hidden="true">
+        <canvas class="ptc-canvas"></canvas>
       </div>
     </div>
   </section>
@@ -825,6 +847,223 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:2rem;align-items:center;justify-con
   items.forEach(function(el){ io.observe(el); });
 })();
 </script>
+
+<script>
+/* ══ Particles ════════════════════════════════════════════
+   Adaptado de "Particles" (Bencho, licença MIT — bencho.dev/licence).
+   O original é em React; aqui está portado para JavaScript simples e os
+   pontos são amostrados do monograma Cm da Carus MKT (o mesmo desenho do
+   símbolo #cm-mark desta página), em vez de círculo, quadrado e flor.
+
+   A shape made of dots. Move over it and the dots are pushed
+   away from the pointer and spring home behind it; press and a
+   shockwave throws them out, and they gather again.
+
+   ── ONE SET OF DOTS ─────────────────────────────────────
+   The dots never change, only where home is. Every shape is
+   sampled to the same number of points, and a change of shape
+   pairs each dot with a new home by angle round the middle, so
+   the swarm sweeps round into the new outline rather than
+   crossing itself. (Aqui há uma forma só, então o "novo" lar é o
+   mesmo; o pareamento por ângulo fica porque é ele que faz o
+   enxame voltar em varredura, em vez de cada ponto desfazer o
+   próprio caminho.)
+
+   ── STRETCHED BY SPEED ──────────────────────────────────
+   A dot at rest is round; a moving one is drawn a little long
+   along the way it is going, which is what makes a burst read
+   as a splash rather than a scatter of points. */
+(function () {
+  var cv = document.querySelector('.ptc-canvas');
+  var mark = document.querySelector('#cm-mark path');
+  if (!cv || !mark || !window.Path2D || !window.DOMMatrix) return;
+
+  /* ── one spring, for everything that settles ───────────────
+     Frames, not milliseconds. `dt` is expressed in sixtieths of
+     a second and the damping is RAISED to it rather than
+     multiplied by it, so a dropped frame decays the same amount
+     of energy as the two frames it replaced. Multiplying is the
+     version that makes a spring behave differently on a busy
+     page, which is the hardest kind of bug to see.
+
+     The loop parks itself the moment the value has settled:
+     there is no permanent requestAnimationFrame here. */
+
+  /* Read once. A preference, not a live input. */
+  var still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  var W = 480, H = 300;           /* espaço lógico do desenho; o canvas escala por CSS */
+  var CX = W / 2, CY = H / 2;
+  var N = 900;                    /* how many dots the shape is sampled to */
+  var LW = 116, LH = 71, M = 10;  /* viewBox da logo e margem interna */
+  var SC = Math.min((W - 2 * M) / LW, (H - 2 * M) / LH);
+  var OX = (W - LW * SC) / 2, OY = (H - LH * SC) / 2;
+  var REACH = 80;                 /* how far the pointer's push reaches, px */
+  var FORCE = 60;                 /* how hard it pushes, 0..100 */
+  var R = 2.2;                    /* the size of a dot */
+
+  var clamp = function (v, a, b) { return Math.min(b, Math.max(a, v)); };
+  var angle = function (x, y) { return Math.atan2(y - CY, x - CX); };
+
+  /* o desenho do Cm, escalado e centrado no espaço lógico */
+  var PATH = new Path2D();
+  PATH.addPath(new Path2D(mark.getAttribute('d')), new DOMMatrix([SC, 0, 0, SC, OX, OY]));
+
+  /* ── N points, spread evenly over the inside of a shape ──
+     A hex grid spaced so the shape holds about N of them — its
+     area over N, which is the spacing that fills it evenly — then
+     trimmed or topped up to exactly N. It was a fixed fine grid
+     thinned by a stride, and the stride beat against the grid:
+     the circle came out in zigzag bands. */
+  function homes() {
+    var c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    var g = c.getContext('2d');
+    var area = 0, x, y, row;
+    for (y = 1; y < H; y += 2) for (x = 1; x < W; x += 2) if (g.isPointInPath(PATH, x, y)) area += 4;
+    var sp = Math.sqrt((area / N) * (2 / Math.sqrt(3)));
+    var rowH = (sp * Math.sqrt(3)) / 2;
+    var pts = [];
+    for (y = rowH / 2, row = 0; y < H; y += rowH, row++) {
+      for (x = sp / 2 + (row % 2) * (sp / 2); x < W; x += sp) {
+        if (g.isPointInPath(PATH, x, y)) pts.push([x, y]);
+      }
+    }
+    /* within a few of N either way; drop evenly or repeat evenly */
+    var out = [];
+    for (var i = 0; i < N; i++) out.push(pts[Math.floor((i * pts.length) / N)]);
+    return out;
+  }
+  var HOMES = homes();
+  if (!HOMES.length || !HOMES[0]) return;
+
+  var dots = HOMES.map(function (h) { return { hx: h[0], hy: h[1], x: h[0], y: h[1], vx: 0, vy: 0 }; });
+  var hand = null;
+  var raf = 0;
+
+  /* ── give every dot a home: pair by angle round the middle, so the swarm sweeps ── */
+  function become() {
+    var a = dots.map(function (d, i) { return [angle(d.x, d.y), i]; }).sort(function (p, q) { return p[0] - q[0]; });
+    var b = HOMES.map(function (h, i) { return [angle(h[0], h[1]), i]; }).sort(function (p, q) { return p[0] - q[0]; });
+    a.forEach(function (ai, k) {
+      var h = HOMES[b[k][1]], d = dots[ai[1]];
+      d.hx = h[0]; d.hy = h[1];
+      if (still) { d.x = h[0]; d.y = h[1]; }
+    });
+  }
+
+  function draw() {
+    var k = cv.width / W;
+    var x = cv.getContext('2d');
+    x.setTransform(k, 0, 0, k, 0, 0);
+    x.clearRect(0, 0, W, H);
+    x.fillStyle = getComputedStyle(cv).color;
+    x.beginPath();
+    dots.forEach(function (d) {
+      var sp = Math.hypot(d.vx, d.vy);
+      if (sp < 0.3) {
+        x.moveTo(d.x + R, d.y);
+        x.arc(d.x, d.y, R, 0, Math.PI * 2);
+      } else {
+        /* long along its path, a little thin across it */
+        var s = Math.min(2.6, 1 + sp * 0.12);
+        var rot = Math.atan2(d.vy, d.vx);
+        x.moveTo(d.x + Math.cos(rot) * R * s, d.y + Math.sin(rot) * R * s);
+        x.ellipse(d.x, d.y, R * s, R / Math.sqrt(s), rot, 0, Math.PI * 2);
+      }
+    });
+    x.fill();
+  }
+
+  function run() {
+    if (raf) return;
+    var prev = 0;
+    var tick = function (t) {
+      var dt = prev ? clamp((t - prev) / 16.67, 0, 2.5) : 1;
+      prev = t;
+      var h = hand;
+      var Rr = clamp(REACH, 30, 160);
+      var S = (clamp(FORCE, 0, 100) / 100) * 11;
+      var busy = !!h;
+      dots.forEach(function (d) {
+        if (h) {
+          var dx = d.x - h.x, dy = d.y - h.y, dd = Math.hypot(dx, dy);
+          if (dd < Rr && dd > 0.01) {
+            var f = Math.pow(1 - dd / Rr, 2) * S;
+            d.vx += (dx / dd) * f * dt;
+            d.vy += (dy / dd) * f * dt;
+          }
+        }
+        d.vx = (d.vx + (d.hx - d.x) * 0.05 * dt) * Math.pow(0.84, dt);
+        d.vy = (d.vy + (d.hy - d.y) * 0.05 * dt) * Math.pow(0.84, dt);
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+        if (Math.abs(d.hx - d.x) < 0.05 && Math.abs(d.hy - d.y) < 0.05 && Math.abs(d.vx) < 0.02 && Math.abs(d.vy) < 0.02) {
+          d.x = d.hx; d.y = d.hy; d.vx = 0; d.vy = 0;
+        } else busy = true;
+      });
+      draw();
+      raf = busy ? requestAnimationFrame(tick) : 0;
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  /* the shockwave: everything within 200 of the press is thrown outward */
+  function burst(p, S) {
+    dots.forEach(function (d) {
+      var dx = d.x - p.x, dy = d.y - p.y, dd = Math.hypot(dx, dy);
+      if (dd > 200 || dd < 0.01) return;
+      var f = (1 - dd / 200) * 30 * S;
+      d.vx += (dx / dd) * f;
+      d.vy += (dy / dd) * f;
+    });
+  }
+
+  function where(e) {
+    var r = cv.getBoundingClientRect(), k = r.width / W;
+    return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k };
+  }
+
+  /* set up once */
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.round(W * dpr);
+  cv.height = Math.round(H * dpr);
+  draw();
+
+  cv.addEventListener('pointermove', function (e) {
+    if (still) return;
+    hand = where(e);
+    run();
+  });
+  var leave = function () { hand = null; run(); };
+  cv.addEventListener('pointerleave', leave);
+  cv.addEventListener('pointercancel', leave);
+  cv.addEventListener('pointerdown', function (e) {
+    /* the shockwave, then the dots gather again */
+    if (!still) burst(where(e), 0.4 + (clamp(FORCE, 0, 100) / 100) * 1.2);
+    become();
+    draw();
+    run();
+  });
+
+  /* ── entrada (acréscimo; o modelo original não tem) ──────
+     No celular não existe mouse para acordar os pontos. Na primeira vez
+     que o "Cm" entra na tela, uma onda suave sai do centro e eles se
+     reagrupam. Com "reduzir movimento" ligado, nada disso acontece. */
+  if (!still && 'IntersectionObserver' in window) {
+    var seen = new IntersectionObserver(function (es) {
+      if (es.some(function (e) { return e.isIntersecting; })) {
+        seen.disconnect();
+        burst({ x: CX, y: CY }, 0.6);
+        become();
+        run();
+      }
+    }, { threshold: 0.4 });
+    seen.observe(cv);
+  }
+})();
+</script>
+
 
 </body>
 </html>
