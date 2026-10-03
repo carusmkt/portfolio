@@ -179,7 +179,18 @@ section{position:relative}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:2px}
 
 /* ---------- HERO ---------- */
-.hero{position:relative;overflow:hidden;padding-block:clamp(3.5rem,8vw,6.5rem) clamp(3rem,7vw,5.5rem)}
+.hero{
+  position:relative;overflow:hidden;padding-block:clamp(3.5rem,8vw,6.5rem) clamp(3rem,7vw,5.5rem);
+  /* Capa em Muted Teal #8A9F95: o fundo é fixo nos dois temas, então os tokens de texto
+     são redefinidos só aqui, mantendo contraste mínimo de 4,5:1 sobre essa cor. */
+  background:#8a9f95;
+  color:var(--ink); /* o título herda a cor do body, já resolvida no tema; refaz aqui com o token local */
+  --ink:#232221; --ink-2:#1f2a25; --ink-3:#25322c;
+  --accent:#17342a;
+  --line:rgba(23,52,42,.28); --line-strong:rgba(23,52,42,.5);
+  --bg:#ECEAE9; /* cor do texto sobre o botão sólido (que usa --accent de fundo) */
+}
+.hero .watermark{color:#ECEAE9;opacity:.2}
 .watermark{
   position:absolute;pointer-events:none;user-select:none;
   color:var(--ink);opacity:.04;line-height:0;
@@ -440,7 +451,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:2rem;align-items:center;justify-con
     <dl class="wrap">
       <div class="fact rise"><dt>+09</dt><dd>Marcas gerenciadas</dd></div>
       <div class="fact rise"><dt>02</dt><dd>Países · Brasil e EUA</dd></div>
-      <div class="fact rise"><dt>03</dt><dd>Sites e páginas de vendas</dd></div>
+      <div class="fact rise"><dt>05</dt><dd>Sites e páginas de vendas</dd></div>
       <div class="fact rise"><dt>360°</dt><dd>Estratégia, criação e execução</dd></div>
     </dl>
   </section>
@@ -632,6 +643,24 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:2rem;align-items:center;justify-con
           <span class="card__go">Visitar página <span class="arrow" aria-hidden="true">→</span></span>
         </a>
 
+        <a class="card rise" href="https://carusmkt.github.io/Terapeuta-Do-Alegrete-Nelson-Carus/" target="_blank" rel="noopener">
+          <div class="card__mark" aria-hidden="true"><svg viewBox="0 0 116 71"><use href="#cm-mark"/></svg></div>
+          <p class="card__tag">Página de vendas <span>· Livro</span></p>
+          <h3 class="card__name">Terapeuta do Alegrete</h3>
+          <p class="card__handle">Nelson Carús · Alegrete, RS</p>
+          <p class="card__note">Página de vendas do livro de crônicas de Nelson Carús, com apresentação do personagem, sobre o autor e compra direta pelo site ou WhatsApp.</p>
+          <span class="card__go">Visitar página <span class="arrow" aria-hidden="true">→</span></span>
+        </a>
+
+        <a class="card rise" href="https://carusguidoadvocacia.com.br/" target="_blank" rel="noopener">
+          <div class="card__mark" aria-hidden="true"><svg viewBox="0 0 116 71"><use href="#cm-mark"/></svg></div>
+          <p class="card__tag">Site institucional <span>· Advocacia</span></p>
+          <h3 class="card__name">Carús Guido Advocacia</h3>
+          <p class="card__handle">carusguidoadvocacia.com.br</p>
+          <p class="card__note">Site institucional de escritório em Santa Maria (RS), com áreas de atuação, perguntas frequentes, como funciona o atendimento e contato direto.</p>
+          <span class="card__go">Visitar site <span class="arrow" aria-hidden="true">→</span></span>
+        </a>
+
       </div>
     </div>
   </section>
@@ -641,7 +670,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:2rem;align-items:center;justify-con
     <div class="wrap">
       <div class="band__head rise">
         <p class="eyebrow">Mensagens que amamos</p>
-        <h2>O que os clientes dizem quando ninguém pediu.</h2>
+        <h2>O que nossos clientes dizem:</h2>
         <p class="lede">Trechos reais de conversas com nossos parceiros.</p>
       </div>
 
